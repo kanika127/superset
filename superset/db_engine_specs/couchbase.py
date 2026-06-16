@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any, Optional, TypedDict
 from urllib import parse
@@ -36,6 +37,8 @@ from superset.db_engine_specs.base import (
 )
 from superset.errors import ErrorLevel, SupersetError, SupersetErrorType
 from superset.utils.network import is_hostname_valid, is_port_open
+
+logger = logging.getLogger(__name__)
 
 
 class BasicParametersType(TypedDict, total=False):
@@ -175,14 +178,13 @@ class CouchbaseEngineSpec(BasicParametersMixin, BaseEngineSpec):
                 port=parameters.get("port"),
                 query=query_params,
             )
-        print(uri)
         return str(uri)
 
     @classmethod
     def get_parameters_from_uri(
         cls, uri: str, encrypted_extra: Optional[dict[str, Any]] = None
     ) -> BaseBasicParametersType:
-        print("get_parameters is called : ", uri)
+        logger.debug("Parsing URI for Couchbase connection parameters")
         url = make_url_safe(uri)
         query = {
             key: value
