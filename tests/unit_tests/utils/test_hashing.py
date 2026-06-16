@@ -19,6 +19,7 @@ from unittest.mock import patch
 import pytest
 
 from superset.utils.hashing import (
+    get_hash_algorithm,
     hash_from_dict,
     hash_from_str,
 )
@@ -181,3 +182,34 @@ def test_md5_vs_sha256_different_outputs():
     assert len(md5_result) == 32
     # SHA-256 produces 64 character hex string
     assert len(sha256_result) == 64
+
+
+def test_get_hash_algorithm(app_context: None) -> None:
+    """Test get_hash_algorithm reads from Flask config."""
+    from flask import current_app
+
+    current_app.config["HASH_ALGORITHM"] = "md5"
+    assert get_hash_algorithm() == "md5"
+
+    current_app.config["HASH_ALGORITHM"] = "sha256"
+    assert get_hash_algorithm() == "sha256"
+
+
+def test_hash_from_dict_with_default_serializer() -> None:
+    """Test hash_from_dict passes the default callback to json.dumps."""
+    with patch("superset.utils.hashing.get_hash_algorithm", return_value="sha256"):
+        obj = {"created": object()}
+        result = hash_from_dict(obj, default=str)
+        assert isinstance(result, str)
+        assert len(result) == 64
+
+
+def test_hash_from_dict_algorithm_override() -> None:
+    """Test hash_from_dict respects an explicit algorithm parameter."""
+    with patch("superset.utils.hashing.get_hash_algorithm", return_value="sha256"):
+        obj = {"key": "value"}
+        md5_result = hash_from_dict(obj, algorithm="md5")
+        sha256_result = hash_from_dict(obj, algorithm="sha256")
+        assert len(md5_result) == 32
+        assert len(sha256_result) == 64
+        assert md5_result != sha256_result
