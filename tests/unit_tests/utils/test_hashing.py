@@ -14,11 +14,12 @@
 # KIND, either express or implied.  See the License for the
 # specific language governing permissions and limitations
 # under the License.
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from superset.utils.hashing import (
+    get_hash_algorithm,
     hash_from_dict,
     hash_from_str,
 )
@@ -181,3 +182,37 @@ def test_md5_vs_sha256_different_outputs():
     assert len(md5_result) == 32
     # SHA-256 produces 64 character hex string
     assert len(sha256_result) == 64
+
+
+def test_get_hash_algorithm_returns_configured_value():
+    """Test get_hash_algorithm reads from Flask app config."""
+    mock_app = MagicMock()
+    mock_app.config = {"HASH_ALGORITHM": "md5"}
+    with patch("superset.utils.hashing.current_app", mock_app):
+        assert get_hash_algorithm() == "md5"
+
+    mock_app.config = {"HASH_ALGORITHM": "sha256"}
+    with patch("superset.utils.hashing.current_app", mock_app):
+        assert get_hash_algorithm() == "sha256"
+
+
+def test_hash_from_dict_with_algorithm_override():
+    """Test hash_from_dict respects the explicit algorithm parameter."""
+    with patch("superset.utils.hashing.get_hash_algorithm", return_value="sha256"):
+        obj = {"key": "value"}
+        md5_result = hash_from_dict(obj, algorithm="md5")
+        sha256_result = hash_from_dict(obj, algorithm="sha256")
+        assert len(md5_result) == 32
+        assert len(sha256_result) == 64
+        assert md5_result != sha256_result
+
+
+def test_hash_from_dict_with_default_serializer():
+    """Test hash_from_dict passes the default callable to JSON serialization."""
+    with patch("superset.utils.hashing.get_hash_algorithm", return_value="sha256"):
+        obj = {"val": frozenset([1, 2, 3])}
+        result = hash_from_dict(
+            obj, default=lambda o: sorted(o) if isinstance(o, frozenset) else o
+        )
+        assert isinstance(result, str)
+        assert len(result) == 64
